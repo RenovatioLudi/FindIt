@@ -23,7 +23,11 @@ public final class NeoForgeEntry {
         FindIt.configDir = FMLPaths.CONFIGDIR.get();
         FindItConfig.load(FindIt.configDir);
         FindIt.toPlayer = (player, payload) -> {
+            //#if >=26.1.2
             if (player.connection.hasChannel(payload.type())) PacketDistributor.sendToPlayer(player, payload);
+            //#else
+            if (player.connection.hasChannel(payload.type().id())) PacketDistributor.sendToPlayer(player, payload);
+            //#endif
         };
         modBus.addListener(NeoForgeEntry::registerPayloads);
     }

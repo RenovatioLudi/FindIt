@@ -11,7 +11,11 @@ import java.util.Map;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import gtnhqol.findit.FindIt;
+//#if >=26.1.2
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+//#else
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+//#endif
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
@@ -60,6 +64,14 @@ public final class KeyTable {
         return table;
     }
 
+    private static InputConstants.Key boundKey(KeyMapping mapping) {
+        //#if >=26.1.2
+        return KeyMappingHelper.getBoundKeyOf(mapping);
+        //#else
+        return KeyBindingHelper.getBoundKeyOf(mapping);
+        //#endif
+    }
+
     public static void fix() {
         try {
             final Map<Object, Object> map = table();
@@ -67,13 +79,13 @@ public final class KeyTable {
             if (map == null || options == null || GUI_ONLY.isEmpty()) return;
 
             for (KeyMapping gui : GUI_ONLY) {
-                final InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(gui);
+                final InputConstants.Key key = boundKey(gui);
                 final Object current = map.get(key);
                 if (current instanceof KeyMapping single) {
                     if (!GUI_ONLY.contains(single)) continue;
                     map.remove(key);
                     for (KeyMapping other : options.keyMappings) {
-                        if (!GUI_ONLY.contains(other) && KeyMappingHelper.getBoundKeyOf(other).equals(key)) {
+                        if (!GUI_ONLY.contains(other) && boundKey(other).equals(key)) {
                             map.put(key, other);
                             break;
                         }

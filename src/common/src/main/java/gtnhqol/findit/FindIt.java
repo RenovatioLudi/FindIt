@@ -33,7 +33,9 @@ public final class FindIt {
     /** Sends a packet to one player, or does nothing when the player lacks the mod. */
     public static BiConsumer<ServerPlayer, CustomPacketPayload> toPlayer = (pl, p) -> {};
     //#else
+    /** Sends a packet (one of {@link Packets}) to the server, or does nothing when the server lacks the mod. */
     public static Consumer<Object> toServer = p -> {};
+    /** Sends a packet (one of {@link Packets}) to one player, or does nothing when the player lacks the mod. */
     public static BiConsumer<ServerPlayer, Object> toPlayer = (pl, p) -> {};
     //#endif
 
@@ -47,6 +49,11 @@ public final class FindIt {
     /** Sends a search to the server. Does nothing when the server lacks the mod. */
     public static void sendToServer(CustomPacketPayload payload) {
         if (serverHasChannel.getAsBoolean()) toServer.accept(payload);
+    }
+    //#else
+    /** Sends a search to the server. Does nothing when the server lacks the mod. */
+    public static void sendToServer(Object packet) {
+        if (serverHasChannel.getAsBoolean()) toServer.accept(packet);
     }
     //#endif
 

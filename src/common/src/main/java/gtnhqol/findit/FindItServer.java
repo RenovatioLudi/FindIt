@@ -107,11 +107,7 @@ public final class FindItServer {
             }
         }
         sendBlockFound(player, found);
-        //#if >=1.21.1
         FindIt.toPlayer.accept(player, new Packets.ItemFound(target));
-        //#else
-        FindIt.toPlayer.accept(player, FindIt.itemFound(target));
-        //#endif
     }
 
     private static boolean holds(BlockEntity be, ItemStack target, boolean empty) {
@@ -123,10 +119,6 @@ public final class FindItServer {
     }
 
     private static void sendBlockFound(ServerPlayer player, List<BlockPos> found) {
-        //#if >=1.21.1
         FindIt.toPlayer.accept(player, new Packets.BlockFound(found));
-        //#else
-        FindIt.toPlayer.accept(player, FindIt.blockFound(found));
-        //#endif
     }
 }

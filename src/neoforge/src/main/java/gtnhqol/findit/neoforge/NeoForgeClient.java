@@ -14,7 +14,12 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+//#if >=26.1.2
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+//#else
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+//#endif
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -22,30 +27,55 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = FindIt.MODID, dist = Dist.CLIENT)
 public final class NeoForgeClient {
 
+    //#if >=26.1.2
     private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(FindIt.id("main"));
+    //#else
+    private static final String CATEGORY = "key.categories.findit";
+    //#endif
 
     public NeoForgeClient(IEventBus modBus) {
         FindItClient.findBlockKey = key("gui.findit.find_block", InputConstants.KEY_Y);
         FindItClient.findItemKey = key("gui.findit.find_item", InputConstants.KEY_T);
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
+            //#if >=26.1.2
             e.registerCategory(CATEGORY);
+            //#endif
             e.register(FindItClient.findBlockKey);
             e.register(FindItClient.findItemKey);
         });
 
         FindIt.serverHasChannel = () -> {
             var connection = Minecraft.getInstance().getConnection();
+            //#if >=26.1.2
             return connection != null && connection.hasChannel(Packets.FindBlock.TYPE);
+            //#else
+            return connection != null && connection.hasChannel(Packets.FindBlock.TYPE.id());
+            //#endif
         };
+        //#if >=26.1.2
         FindIt.toServer = ClientPacketDistributor::sendToServer;
+        //#else
+        FindIt.toServer = PacketDistributor::sendToServer;
+        //#endif
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> FindItClient.onClientTick());
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> FindItClient.reset());
         NeoForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Pre e) -> {
+            //#if >=26.1.2
             if (e.getScreen() instanceof AbstractContainerScreen<?> && FindItClient.onKey(e.getScreen(), e.getKeyEvent())) {
+            //#else
+            if (e.getScreen() instanceof AbstractContainerScreen<?> && FindItClient.onKey(e.getScreen(), e.getKeyCode(), e.getScanCode())) {
+            //#endif
                 e.setCanceled(true);
             }
         });
+        //#if <=1.21.1
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> {
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                FindItClient.renderWorld(e.getPoseStack(), e.getCamera().getPosition(), FindItClient.partialTick());
+            }
+        });
+        //#endif
     }
 
     private static KeyMapping key(String name, int glfwKey) {

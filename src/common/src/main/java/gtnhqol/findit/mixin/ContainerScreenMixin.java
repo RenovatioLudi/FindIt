@@ -3,15 +3,20 @@ package gtnhqol.findit.mixin;
 import gtnhqol.findit.FindIt;
 import gtnhqol.findit.FindItConfig;
 import gtnhqol.findit.client.FindItClient;
+//#if <=1.21.1
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+//#elif <=26.3
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-//#if <=26.3
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 //#else
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
-//#endif
 import net.minecraft.resources.Identifier;
+//#endif
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -30,10 +35,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#endif
 public abstract class ContainerScreenMixin {
 
+    //#if <=1.21.1
+    // inside renderSlot the screen's pose is already moved to the container's corner
+    @Inject(method = "renderSlot", at = @At("HEAD"), require = 0)
+    private void findit$underlay(GuiGraphics graphics, Slot slot, CallbackInfo ci) {
+        if (!FindItClient.isHighlighted(this, slot)) return;
+        FindItClient.drawSlotHighlight(graphics, slot.x, slot.y);
+    }
+    //#elif <=26.3
     @Unique
     private static final Identifier FINDIT$TEXTURE = FindIt.id("textures/gui/slot_highlight.png");
 
-    //#if <=26.3
     @Inject(method = "extractSlot", at = @At("HEAD"), require = 0)
     private void findit$underlay(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         if (!FindItClient.isHighlighted(this, slot)) return;
@@ -41,6 +53,9 @@ public abstract class ContainerScreenMixin {
                 FindItConfig.itemHighlightColor());
     }
     //#else
+    @Unique
+    private static final Identifier FINDIT$TEXTURE = FindIt.id("textures/gui/slot_highlight.png");
+
     // 26.4 draws every slot as its own widget, at absolute screen coordinates, with the item 1 pixel inside.
     @Inject(method = "extractWidgetRenderState", at = @At("HEAD"), require = 0)
     private void findit$underlay(GuiGraphicsExtractor graphics, CallbackInfo ci) {

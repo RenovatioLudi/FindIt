@@ -14,15 +14,25 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+//#if >=26.1.2
 import net.minecraft.client.input.KeyEvent;
+//#endif
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
+//#if >=26.1.2
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+//#else
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Vector3f;
+//#endif
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BlockItem;
@@ -78,11 +88,20 @@ public final class FindItClient {
     /**
      * A key was pressed in a screen. True when FindIt used it (the loader then cancels the key).
      */
+    //#if >=26.1.2
     public static boolean onKey(Screen screen, KeyEvent event) {
+    //#else
+    public static boolean onKey(Screen screen, int keyCode, int scanCode) {
+    //#endif
         if (!(screen instanceof AbstractContainerScreen<?>)) return false;
         if (findBlockKey == null || findItemKey == null) return false;
+        //#if >=26.1.2
         boolean block = findBlockKey.matches(event);
         boolean item = findItemKey.matches(event);
+        //#else
+        boolean block = findBlockKey.matches(keyCode, scanCode);
+        boolean item = findItemKey.matches(keyCode, scanCode);
+        //#endif
         if (!block && !item) return false;
         if (typing(screen)) return false;
         Supplier<ItemStack> hover = hovered;
@@ -196,7 +215,11 @@ public final class FindItClient {
         int n = list.size();
         int per = n <= 10 ? 12 : Math.max(12 - (n - 10) / 2, 2);
         var random = level.getRandom();
+        //#if >=26.1.2
         DustParticleOptions options = new DustParticleOptions(0xFFA5FF, 1.0f);
+        //#else
+        DustParticleOptions options = new DustParticleOptions(new Vector3f(1.0f, 165 / 255.0f, 1.0f), 1.0f);
+        //#endif
         for (BlockPos pos : list) {
             for (int i = 0; i < per; i++) {
                 double x = pos.getX() + 0.5 + (random.nextDouble() - 0.5) * random.nextDouble();
@@ -213,44 +236,90 @@ public final class FindItClient {
 
     // ---- per tick ----
 
-    /** END of every client tick. Runs inside the game's per-tick gizmo collection. */
+    /** END of every client tick. From 26.1 on it runs inside the game's per-tick gizmo collection. */
     public static void onClientTick() {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
         tickSlots(mc, now);
         particles.removeIf(v -> !v.particle().isAlive() || v.version() != particleVersion);
+        //#if >=26.1.2
         if (mc.level == null || mc.player == null) return;
         if ((now / 500 & 1) == 0) return;
-        if (!blocks.isEmpty()) {
-            if (now > blockExpiry) {
-                blocks = List.of();
-            } else {
-                drawBlocks(mc.level);
-            }
-        }
-        if (foundStack != null && !groundItems.isEmpty()) {
-            if (now > itemExpiry) {
-                groundItems.clear();
-            } else {
-                drawGroundItems();
-            }
-        }
+        List<BlockPos> shown = blocksToDraw(now);
+        if (!shown.isEmpty()) drawBlocks(mc.level, shown);
+        if (groundItemsToDraw(now)) drawGroundItems();
+        //#endif
     }
 
-    private static void drawBlocks(ClientLevel level) {
+    /** The blocks to outline now (after the blink check): clears them when they have expired. */
+    private static List<BlockPos> blocksToDraw(long now) {
+        if (blocks.isEmpty()) return List.of();
+        if (now > blockExpiry) {
+            blocks = List.of();
+            return List.of();
+        }
+        return blocks;
+    }
+
+    /** True when the ground items are to be outlined now (after the blink check): clears them when expired. */
+    private static boolean groundItemsToDraw(long now) {
+        if (foundStack == null || groundItems.isEmpty()) return false;
+        if (now > itemExpiry) {
+            groundItems.clear();
+            return false;
+        }
+        return true;
+    }
+
+    //#if >=26.1.2
+    private static void drawBlocks(ClientLevel level, List<BlockPos> shown) {
         GizmoStyle style = GizmoStyle.stroke(RED, LINE_WIDTH);
-        for (BlockPos pos : blocks) {
+        for (BlockPos pos : shown) {
             AABB box = boxOf(level, pos);
             Gizmos.cuboid(box, style, false).setAlwaysOnTop();
         }
     }
+    //#else
+    /**
+     * 1.20.1 and 1.21.1 have no gizmos: the loader calls this after the translucent part of the level, with the level's
+     * pose and the camera position, and the outlines are drawn here as lines with the depth test off.
+     */
+    public static void renderWorld(PoseStack pose, Vec3 camera, float partial) {
+        Minecraft mc = Minecraft.getInstance();
+        long now = System.currentTimeMillis();
+        if (mc.level == null || mc.player == null) return;
+        if ((now / 500 & 1) == 0) return;
+        List<BlockPos> shown = blocksToDraw(now);
+        boolean items = groundItemsToDraw(now);
+        if (shown.isEmpty() && !items) return;
+        ClientLevel level = mc.level;
+        LineRenderer.draw(pose, camera, LINE_WIDTH, lines -> {
+            for (BlockPos pos : shown) lines.box(boxOf(level, pos), RED);
+            if (items) {
+                groundItems.removeIf(e -> e.isRemoved());
+                for (ItemEntity e : groundItems) {
+                    Vec3[] c = groundItemCorners(e, partial);
+                    for (int i = 0; i < 8; i++) {
+                        for (int bit = 1; bit <= 4; bit <<= 1) {
+                            if ((i & bit) == 0) lines.line(c[i], c[i | bit], PURPLE);
+                        }
+                    }
+                }
+            }
+        });
+    }
+    //#endif
 
     private static AABB boxOf(ClientLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         AABB box = blockBox(level, pos, state);
         if (state.getBlock() instanceof ChestBlock && state.hasProperty(ChestBlock.TYPE)
                 && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+            //#if >=26.1.2
             BlockPos other = ChestBlock.getConnectedBlockPos(pos, state);
+            //#else
+            BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
+            //#endif
             BlockState otherState = level.getBlockState(other);
             if (otherState.getBlock() instanceof ChestBlock) {
                 box = box.minmax(blockBox(level, other, otherState));
@@ -268,26 +337,42 @@ public final class FindItClient {
         return b.move(pos);
     }
 
+    /** The 8 corners of the box around a ground item: it follows the item's bob and turns with it. */
+    private static Vec3[] groundItemCorners(ItemEntity e, float partial) {
+        double w = e.getBbWidth() / 2 * 1.2;
+        double h = e.getBbHeight() * 1.2;
+        double bob = Math.sin((e.getAge() + partial) / 10.0 + e.bobOffs) * 0.1 + 0.1;
+        //#if >=26.1.2
+        double angle = ItemEntity.getSpin(e.getAge() + partial, e.bobOffs);
+        //#else
+        double angle = e.getSpin(partial);
+        //#endif
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        //#if >=26.1.2
+        double cx = e.getX();
+        double cy = e.getY() + bob - e.getBbHeight() * 0.1;
+        double cz = e.getZ();
+        //#else
+        double cx = net.minecraft.util.Mth.lerp(partial, e.xo, e.getX());
+        double cy = net.minecraft.util.Mth.lerp(partial, e.yo, e.getY()) + bob - e.getBbHeight() * 0.1;
+        double cz = net.minecraft.util.Mth.lerp(partial, e.zo, e.getZ());
+        //#endif
+        Vec3[] c = new Vec3[8];
+        for (int i = 0; i < 8; i++) {
+            double lx = (i & 1) == 0 ? -w : w;
+            double ly = (i & 2) == 0 ? 0 : h;
+            double lz = (i & 4) == 0 ? -w : w;
+            c[i] = new Vec3(cx + lx * cos - lz * sin, cy + ly, cz + lx * sin + lz * cos);
+        }
+        return c;
+    }
+
+    //#if >=26.1.2
     private static void drawGroundItems() {
         groundItems.removeIf(e -> e.isRemoved());
-        float partial = 0.5f;
         for (ItemEntity e : groundItems) {
-            double w = e.getBbWidth() / 2 * 1.2;
-            double h = e.getBbHeight() * 1.2;
-            double bob = Math.sin((e.getAge() + partial) / 10.0 + e.bobOffs) * 0.1 + 0.1;
-            double angle = ItemEntity.getSpin(e.getAge() + partial, e.bobOffs);
-            double cos = Math.cos(angle);
-            double sin = Math.sin(angle);
-            double cx = e.getX();
-            double cy = e.getY() + bob - e.getBbHeight() * 0.1;
-            double cz = e.getZ();
-            Vec3[] c = new Vec3[8];
-            for (int i = 0; i < 8; i++) {
-                double lx = (i & 1) == 0 ? -w : w;
-                double ly = (i & 2) == 0 ? 0 : h;
-                double lz = (i & 4) == 0 ? -w : w;
-                c[i] = new Vec3(cx + lx * cos - lz * sin, cy + ly, cz + lx * sin + lz * cos);
-            }
+            Vec3[] c = groundItemCorners(e, 0.5f);
             for (int i = 0; i < 8; i++) {
                 for (int bit = 1; bit <= 4; bit <<= 1) {
                     if ((i & bit) == 0) Gizmos.line(c[i], c[i | bit], PURPLE, LINE_WIDTH).setAlwaysOnTop();
@@ -295,6 +380,7 @@ public final class FindItClient {
             }
         }
     }
+    //#endif
 
     // ---- slot highlight ----
 
@@ -335,4 +421,37 @@ public final class FindItClient {
     public static boolean isHighlighted(Slot slot) {
         return highlightScreen != null && highlightSlots.contains(slot);
     }
+
+    //#if <=1.20.1
+    /** The fraction of the current tick that has passed, for drawing between ticks. */
+    public static float partialTick() {
+        return Minecraft.getInstance().getFrameTime();
+    }
+    //#elif <=1.21.1
+    /** The fraction of the current tick that has passed, for drawing between ticks. */
+    public static float partialTick() {
+        return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+    }
+    //#endif
+
+    //#if <=1.21.1
+    private static final ResourceLocation SLOT_TEXTURE = FindIt.id("textures/gui/slot_highlight.png");
+
+    /** Draws the highlight under the item of one slot; x and y are the slot's top left corner on the screen. */
+    public static void drawSlotHighlight(GuiGraphics graphics, int x, int y) {
+        int c = FindItConfig.itemHighlightColor();
+        RenderSystem.enableBlend();
+        graphics.setColor((c >> 16 & 255) / 255.0f, (c >> 8 & 255) / 255.0f, (c & 255) / 255.0f, (c >>> 24) / 255.0f);
+        graphics.blit(SLOT_TEXTURE, x, y, 16, 16, 0.0f, 0.0f, 18, 18, 32, 32);
+        graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+    }
+
+    /** Draws the highlights of a container screen whose origin is at left, top (the loader calls this before the slots). */
+    public static void drawSlotHighlights(AbstractContainerScreen<?> screen, GuiGraphics graphics, int left, int top) {
+        if (highlightScreen != screen) return;
+        for (Slot slot : screen.getMenu().slots) {
+            if (highlightSlots.contains(slot)) drawSlotHighlight(graphics, left + slot.x, top + slot.y);
+        }
+    }
+    //#endif
 }
