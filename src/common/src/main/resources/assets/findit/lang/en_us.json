@@ -1,5 +1,6 @@
 {
-  "key.categories.findit": "FindIt",
-  "key.category.findit.main": "FindIt",
-  "key.findit.hello": "Say hello"
+  "key.categories.findit": "Find-It Keys",
+  "key.category.findit.main": "Find-It Keys",
+  "gui.findit.find_block": "Search For Block Nearby",
+  "gui.findit.find_item": "Search For Item In Nearby Inventories"
 }
