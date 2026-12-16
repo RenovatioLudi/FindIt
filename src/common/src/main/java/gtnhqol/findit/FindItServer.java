@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -70,12 +71,13 @@ public final class FindItServer {
     //#else
     public static void findBlock(ServerPlayer player, ResourceLocation blockId) {
     //#endif
-        if (onCooldown(player)) return;
         //#if >=26.1.2
         Block block = BuiltInRegistries.BLOCK.getValue(blockId);
         //#else
         Block block = BuiltInRegistries.BLOCK.get(blockId);
         //#endif
+        if (block == Blocks.AIR) return;
+        if (onCooldown(player)) return;
         List<BlockPos> found = new ArrayList<>();
         for (BlockEntity be : blockEntitiesAround(player, FindItConfig.SEARCH_RADIUS)) {
             try {
@@ -91,6 +93,7 @@ public final class FindItServer {
     }
 
     public static void findItem(ServerPlayer player, ItemStack target, boolean empty) {
+        if (target == null || target.isEmpty()) return;
         if (onCooldown(player)) return;
         List<BlockPos> found = new ArrayList<>();
         for (BlockEntity be : blockEntitiesAround(player, FindItConfig.SEARCH_RADIUS)) {

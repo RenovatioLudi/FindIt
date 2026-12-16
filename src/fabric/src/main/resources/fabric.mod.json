@@ -3,13 +3,18 @@
   "id": "${mod_id}",
   "version": "${mod_version}",
   "name": "${mod_name}",
-  "description": "A client-side quality of life mod ported from GT New Horizons. Not affiliated with the GTNH team.",
+  "description": "Press a key over an item in the recipe viewer to find the block or the item nearby. Ported from GT New Horizons. Not affiliated with the GTNH team.",
   "authors": ["${mod_authors}"],
   "license": "${mod_license}",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
-    "client": ["gtnhqol.findit.fabric.FabricClient"]
+    "main": ["gtnhqol.findit.fabric.FabricEntry"],
+    "client": ["gtnhqol.findit.fabric.FabricClient"],
+    "jei_mod_plugin": ["gtnhqol.findit.jei.FindItJeiPlugin"]
   },
+  "mixins": [
+    { "config": "findit.mixins.json", "environment": "client" }
+  ],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "minecraft": "~${minecraft_version}",
@@ -17,6 +22,7 @@
     "fabric-api": "*"
   },
   "suggests": {
+    "jei": "*",
     "notenoughitems": "*"
   }
 }

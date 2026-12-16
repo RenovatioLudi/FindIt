@@ -3,6 +3,7 @@ package gtnhqol.findit;
 import com.mojang.logging.LogUtils;
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
@@ -36,8 +37,18 @@ public final class FindIt {
     public static BiConsumer<ServerPlayer, Object> toPlayer = (pl, p) -> {};
     //#endif
 
+    /** True when the server the client is connected to has FindIt's channel. Set by the client loader code. */
+    public static BooleanSupplier serverHasChannel = () -> false;
+
     private FindIt() {
     }
+
+    //#if >=1.21.1
+    /** Sends a search to the server. Does nothing when the server lacks the mod. */
+    public static void sendToServer(CustomPacketPayload payload) {
+        if (serverHasChannel.getAsBoolean()) toServer.accept(payload);
+    }
+    //#endif
 
     //#if >=26.1.2
     public static Identifier id(String path) {

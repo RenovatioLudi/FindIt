@@ -2,50 +2,58 @@ package gtnhqol.findit.neoforge;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.findit.FindIt;
+import gtnhqol.findit.Packets;
+import gtnhqol.findit.client.FindItClient;
 import net.minecraft.client.KeyMapping;
-//#if >=26.1.2
-import net.minecraft.resources.Identifier;
-//#endif
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 
-/** The NeoForge entry point: a client-only mod (it does nothing on a dedicated server). */
+/** The NeoForge client entry point. */
 @Mod(value = FindIt.MODID, dist = Dist.CLIENT)
 public final class NeoForgeClient {
 
-    //#if <=1.21.1
-    private static final String CATEGORY = FindIt.CATEGORY;
-    //#else
-    private static final KeyMapping.Category CATEGORY =
-            new KeyMapping.Category(Identifier.fromNamespaceAndPath(FindIt.MODID, "main"));
-    //#endif
+    private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(FindIt.id("main"));
 
     public NeoForgeClient(IEventBus modBus) {
-        //#if <=26.2
-        FindIt.hello = new KeyMapping(FindIt.KEY_HELLO, KeyConflictContext.IN_GAME,
-                InputConstants.Type.KEYSYM, InputConstants.KEY_H, CATEGORY);
-        //#else
-        FindIt.hello = new KeyMapping(FindIt.KEY_HELLO, KeyConflictContext.IN_GAME,
-                InputConstants.Type.KEYBOARD, InputConstants.KEY_H, CATEGORY);
-        //#endif
-
-        //#if <=1.21.1
-        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(FindIt.hello));
-        //#else
+        FindItClient.findBlockKey = key("gui.findit.find_block", InputConstants.KEY_Y);
+        FindItClient.findItemKey = key("gui.findit.find_item", InputConstants.KEY_T);
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
             e.registerCategory(CATEGORY);
-            e.register(FindIt.hello);
+            e.register(FindItClient.findBlockKey);
+            e.register(FindItClient.findItemKey);
         });
+
+        FindIt.serverHasChannel = () -> {
+            var connection = Minecraft.getInstance().getConnection();
+            return connection != null && connection.hasChannel(Packets.FindBlock.TYPE);
+        };
+        FindIt.toServer = ClientPacketDistributor::sendToServer;
+
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> FindItClient.onClientTick());
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> FindItClient.reset());
+        NeoForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Pre e) -> {
+            if (e.getScreen() instanceof AbstractContainerScreen<?> && FindItClient.onKey(e.getScreen(), e.getKeyEvent())) {
+                e.setCanceled(true);
+            }
+        });
+    }
+
+    private static KeyMapping key(String name, int glfwKey) {
+        // GUI context: it only acts in screens and never takes a key (T is chat) from the game
+        //#if <=26.2
+        return new KeyMapping(name, KeyConflictContext.GUI, InputConstants.Type.KEYSYM, glfwKey, CATEGORY);
+        //#else
+        return new KeyMapping(name, KeyConflictContext.GUI, InputConstants.Type.KEYBOARD, glfwKey, CATEGORY);
         //#endif
-        modBus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() ->
-                FindIt.onClientStarted(ModList.get().isLoaded("notenoughitems"))));
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> FindIt.onClientTick());
     }
 }

@@ -40,9 +40,17 @@ public final class Packets {
     /** The positions the server found, for the outline or the particles. */
     public record BlockFound(List<BlockPos> positions) implements CustomPacketPayload {
         public static final Type<BlockFound> TYPE = new Type<>(FindIt.id("block_found"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, BlockFound> CODEC =
-                BlockPos.STREAM_CODEC.apply(ByteBufCodecs.<io.netty.buffer.ByteBuf, BlockPos>list()).cast()
-                        .map(BlockFound::new, BlockFound::positions);
+        public static final StreamCodec<RegistryFriendlyByteBuf, BlockFound> CODEC = StreamCodec.of(
+                (buf, packet) -> {
+                    buf.writeVarInt(packet.positions().size());
+                    for (BlockPos p : packet.positions()) buf.writeBlockPos(p);
+                },
+                buf -> {
+                    int n = buf.readVarInt();
+                    List<BlockPos> list = new java.util.ArrayList<>(Math.min(n, 1024));
+                    for (int i = 0; i < n; i++) list.add(buf.readBlockPos());
+                    return new BlockFound(list);
+                });
 
         @Override
         public Type<BlockFound> type() {
