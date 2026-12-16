@@ -17,6 +17,10 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 sourceSets.main.java.srcDir '../common/src/main/java'
 sourceSets.main.resources.srcDir '../common/src/main/resources'
 
+// The slot highlight reaches the screen through Forge's container screen event here, so the mixin is not part of this jar
+sourceSets.main.java.exclude('gtnhqol/findit/mixin/**')
+sourceSets.main.resources.exclude('findit.mixins.json')
+
 legacyForge {
     version = "${minecraft_version}-${forge_version}"
 
