@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="LGPL-3.0-or-later"
+
+[[mods]]
+modId="findit_smoketest"
+version="0"
+displayName="FindIt smoke test driver (dev only)"
+description="Drives the client from findit-smoketest/script.txt for FindIt's tests. Not for normal play."
+
+[[dependencies.findit_smoketest]]
+modId="findit"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="CLIENT"

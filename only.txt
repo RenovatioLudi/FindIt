@@ -2,3 +2,7 @@
 # 1.20.1 is Forge + Fabric: its forge/ project lives whole in versions/1.20.1/forge/.
 neoforge/ 1.21.1 26.1.2 26.2 26.3 26.4
 common/src/main/java/gtnhqol/findit/client/LineRenderer.java 1.20.1 1.21.1
+# the test driver (tools/build.sh <mc> --driver): 26.2 only so far, in its own jar, never in the mod's
+common/src/smoketest/ 26.2
+fabric/src/smoketest/ 26.2
+neoforge/src/smoketest/ 26.2
