@@ -300,7 +300,11 @@ public final class FindItClient {
 
     private static void tickSlots(Minecraft mc, long now) {
         if (foundStack != null && now > itemExpiry) foundStack = null;
+        //#if <=26.1.2
+        Screen screen = mc.screen;
+        //#else
         Screen screen = mc.gui.screen();
+        //#endif
         if (foundStack == null || mc.level == null || !(screen instanceof AbstractContainerScreen<?> container)) {
             clearSlots();
             return;
@@ -325,5 +329,10 @@ public final class FindItClient {
     /** True when the slot of this screen is to be drawn with the highlight under its item. */
     public static boolean isHighlighted(Object screen, Slot slot) {
         return screen == highlightScreen && highlightScreen != null && highlightSlots.contains(slot);
+    }
+
+    /** True when the slot is highlighted on the screen that is open now (26.4 draws slots as widgets). */
+    public static boolean isHighlighted(Slot slot) {
+        return highlightScreen != null && highlightSlots.contains(slot);
     }
 }
