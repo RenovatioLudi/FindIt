@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
 //#else
@@ -14,6 +15,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 //#endif
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import org.slf4j.Logger;
 
 /**
@@ -41,6 +47,32 @@ public final class FindIt {
 
     /** True when the server the client is connected to has FindIt's channel. Set by the client loader code. */
     public static BooleanSupplier serverHasChannel = () -> false;
+
+    @FunctionalInterface
+    public interface FluidStackMatcher {
+        boolean matches(ItemStack stack, Fluid target, boolean empty);
+    }
+
+    @FunctionalInterface
+    public interface FluidTileMatcher {
+        boolean matches(BlockEntity be, Fluid target, boolean empty);
+    }
+
+    /** Fluid carried by an item stack (for bucket/tank fluid search), or {@link Fluids#EMPTY}. Set by loader code. */
+    public static Function<ItemStack, Fluid> fluidOfStack = FindIt::bucketFluid;
+    /** True when {@code stack} holds a fluid satisfying {@code target}. Set by loader code. */
+    public static FluidStackMatcher stackHasFluid = (stack, target, empty) ->
+            Match.isFluidSatisfies(target, bucketFluid(stack), 1, empty);
+    /** True when {@code be} exposes a fluid tank satisfying {@code target}. Set by loader code. */
+    public static FluidTileMatcher tileHasFluid = (be, target, empty) -> false;
+
+    /** Vanilla bucket fallback when a loader fluid capability/storage does not report one. */
+    public static Fluid bucketFluid(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return Fluids.EMPTY;
+        if (stack.is(Items.WATER_BUCKET)) return Fluids.WATER;
+        if (stack.is(Items.LAVA_BUCKET)) return Fluids.LAVA;
+        return Fluids.EMPTY;
+    }
 
     private FindIt() {
     }

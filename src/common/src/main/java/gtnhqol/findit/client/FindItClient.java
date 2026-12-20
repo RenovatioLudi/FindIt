@@ -360,7 +360,7 @@ public final class FindItClient {
             double lx = (i & 1) == 0 ? -w : w;
             double ly = (i & 2) == 0 ? 0 : h;
             double lz = (i & 4) == 0 ? -w : w;
-            c[i] = new Vec3(cx + lx * cos - lz * sin, cy + ly, cz + lx * sin + lz * cos);
+            c[i] = new Vec3(cx + lx * cos + lz * sin, cy + ly, cz - lx * sin + lz * cos);
         }
         return c;
     }

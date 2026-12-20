@@ -5,6 +5,7 @@ import gtnhqol.findit.FindIt;
 import gtnhqol.findit.Packets;
 import gtnhqol.findit.client.FindItClient;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 //#if >=26.1.2
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -49,6 +50,7 @@ public final class FabricClient implements ClientModInitializer {
         FindItClient.findBlockKey = key("gui.findit.find_block", InputConstants.KEY_Y, category);
         FindItClient.findItemKey = key("gui.findit.find_item", InputConstants.KEY_T, category);
         KeyTable.fix();
+        ClientLifecycleEvents.CLIENT_STARTED.register(mc -> KeyTable.fix());
 
         //#if >=1.21.1
         FindIt.serverHasChannel = () -> ClientPlayNetworking.canSend(Packets.FindBlock.TYPE);
