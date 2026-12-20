@@ -48,7 +48,7 @@ public final class FindItConfig {
     /** The slot highlight colour as ARGB. A value that does not parse gives the default, as in GTNH. */
     public static int itemHighlightColor() {
         try {
-            return (int) Long.parseLong(ITEM_HIGHLIGHTING_COLOR, 16);
+            return Integer.parseUnsignedInt(ITEM_HIGHLIGHTING_COLOR, 16);
         } catch (NumberFormatException e) {
             return 0xFFFF8726;
         }

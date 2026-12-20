@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -21,25 +20,16 @@ import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.WorldDataConfiguration;
-import net.minecraft.world.level.levelgen.WorldOptions;
-import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,6 +58,10 @@ public final class FindItSmoke {
     private String pendingShot;
     private int pendingTries, pendingAttempts, pendingWant;
     private volatile boolean shotDone, shotPending;
+    /** Set when hover needs frame-by-frame mouse updates (NEI updates its hover position during screen render). */
+    private String pendingHover;
+    private int hoverGx, hoverGy;
+    private final java.util.Set<String> hoverSeen = new java.util.TreeSet<>();
     private final java.util.Map<String, int[]> pixels = new java.util.HashMap<>();
 
     public FindItSmoke() {
@@ -83,14 +77,14 @@ public final class FindItSmoke {
     }
 
     private static Screen screen(Minecraft mc) {
-        return mc.gui.screen();
+        return SmokeVersion.screen(mc);
     }
 
     /** Call at the end of every client tick. */
     public void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (!started) {
-            if (!mc.isGameLoadFinished() || mc.level != null || screen(mc) == null) {
+            if (!SmokeVersion.menuUp(mc)) {
                 menuTicks = 0;
                 return;
             }
@@ -105,6 +99,10 @@ public final class FindItSmoke {
             report("IN_WORLD " + WORLD);
             return;
         }
+        if (pendingHover != null) {
+            stepHover(mc);
+            return;
+        }
         if (pendingShot != null) {
             blinkShot(mc);
             return;
@@ -115,6 +113,8 @@ public final class FindItSmoke {
         }
         while (!queue.isEmpty()) {
             String line = queue.poll().strip();
+            if (line.startsWith("old:")) line = SmokeVersion.oldNbt() ? line.substring(4).strip() : "";
+            else if (line.startsWith("new:")) line = SmokeVersion.oldNbt() ? "" : line.substring(4).strip();
             if (line.isEmpty() || line.startsWith("#")) continue;
             try {
                 run(mc, line);
@@ -138,14 +138,7 @@ public final class FindItSmoke {
             }
             case "world" -> {
                 wrapPackets();
-                if (mc.getLevelSource().levelExists(WORLD)) {
-                    mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new TitleScreen()));
-                } else {
-                    LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE,
-                            LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT);
-                    mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(12345L, false, false),
-                            WorldPresets::createNormalWorldDimensions, new TitleScreen());
-                }
+                SmokeVersion.openWorld(mc, WORLD);
                 waitingForWorld = true;
                 report("opening world " + WORLD);
             }
@@ -156,7 +149,7 @@ public final class FindItSmoke {
                 waitTicks = 4;
             }
             case "inv" -> {
-                mc.gui.setScreen(new InventoryScreen(mc.player));
+                SmokeVersion.setScreen(mc, new InventoryScreen(mc.player));
                 waitTicks = 15;
                 report("opened inventory");
             }
@@ -173,7 +166,7 @@ public final class FindItSmoke {
             }
             case "guiscale" -> {
                 mc.options.guiScale().set(Integer.parseInt(a[1]));
-                mc.resizeGui();
+                SmokeVersion.resizeGui(mc);
                 waitTicks = 20;
                 report("gui scale " + w.getGuiScale() + " (" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight() + ")");
             }
@@ -196,11 +189,7 @@ public final class FindItSmoke {
             case "hover" -> hover(mc, a[1]); // hover <item id>: move the mouse over that item in the recipe viewer's list
             case "key" -> {
                 if (lastX >= 0) moveMouse(mc, lastX, lastY); // a late event of the real pointer may have moved it
-                int key = a[1].equalsIgnoreCase("esc") ? GLFW.GLFW_KEY_ESCAPE : GLFW.GLFW_KEY_A + (a[1].toUpperCase(Locale.ROOT).charAt(0) - 'A');
-                Method keyPress = method(mc.keyboardHandler.getClass(), "keyPress", long.class, int.class, KeyEvent.class);
-                KeyEvent ev = new KeyEvent(key, GLFW.glfwGetKeyScancode(key), 0);
-                keyPress.invoke(mc.keyboardHandler, w.handle(), GLFW.GLFW_PRESS, ev);
-                keyPress.invoke(mc.keyboardHandler, w.handle(), GLFW.GLFW_RELEASE, ev);
+                SmokeVersion.pressKey(mc, SmokeVersion.keyCode(a[1]));
                 waitTicks = 2;
                 report("pressed " + a[1]);
             }
@@ -262,8 +251,8 @@ public final class FindItSmoke {
         lastY = gy;
         double rx = gx * w.getScreenWidth() / w.getGuiScaledWidth();
         double ry = gy * w.getScreenHeight() / w.getGuiScaledHeight();
-        method(mc.mouseHandler.getClass(), "onMove", long.class, double.class, double.class).invoke(mc.mouseHandler, w.handle(), rx, ry);
-        return Math.abs(mc.mouseHandler.xpos() - rx) < 0.01;
+        SmokeVersion.move(mc, rx, ry);
+        return SmokeVersion.mouseAt(mc, rx);
     }
 
     private String hoveredId() {
@@ -289,8 +278,43 @@ public final class FindItSmoke {
                 }
             }
         }
-        check("the recipe viewer reports " + id + " under the mouse", false,
-                "mouse moves immediate=" + immediate + ", supplier=" + (FindItClient.hovered != null) + ", saw " + seen);
+        // Recipe viewers that record the mouse during render (NEI Rewrite) need one frame per mouse position.
+        pendingHover = id;
+        hoverGx = w.getGuiScaledWidth() / 2;
+        hoverGy = 18;
+        hoverSeen.clear();
+        hoverSeen.addAll(seen);
+        moveMouse(mc, hoverGx, hoverGy);
+    }
+
+    private void stepHover(Minecraft mc) {
+        try {
+            String got = hoveredId();
+            if (!got.isEmpty()) hoverSeen.add(got);
+            if (got.equals(pendingHover)) {
+                check("the recipe viewer reports " + pendingHover + " under the mouse", true, got + " at " + hoverGx + "," + hoverGy);
+                pendingHover = null;
+                waitTicks = 3;
+                return;
+            }
+            Window w = mc.getWindow();
+            hoverGx += 16;
+            if (hoverGx >= w.getGuiScaledWidth() - 2) {
+                hoverGx = w.getGuiScaledWidth() / 2;
+                hoverGy += 16;
+            }
+            if (hoverGy >= Math.min(w.getGuiScaledHeight() - 12, 180)) {
+                check("the recipe viewer reports " + pendingHover + " under the mouse", false,
+                        "supplier=" + (FindItClient.hovered != null) + ", saw " + hoverSeen);
+                pendingHover = null;
+                return;
+            }
+            moveMouse(mc, hoverGx, hoverGy);
+        } catch (ReflectiveOperationException e) {
+            errors++;
+            report("ERROR in hover '" + pendingHover + "': " + e);
+            pendingHover = null;
+        }
     }
 
     // ---- screenshots ----
@@ -324,7 +348,7 @@ public final class FindItSmoke {
             Files.deleteIfExists(file);
         } catch (IOException ignored) {
         }
-        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
+        SmokeVersion.screenshot(mc, image -> {
             try (image) {
                 image.writeToFile(file);
                 pixels.put(name, count(image));
@@ -335,6 +359,7 @@ public final class FindItSmoke {
                         + " red=" + c[0] + " purple=" + c[1] + " orange=" + c[2]);
             } catch (IOException e) {
                 errors++;
+                shotPending = false;
                 report("ERROR screenshot " + file + ": " + e);
             }
         });
@@ -345,7 +370,7 @@ public final class FindItSmoke {
         int[] n = new int[3];
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                int p = image.getPixel(x, y);
+                int p = SmokeVersion.argb(image, x, y);
                 int r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255;
                 if (r > 235 && g < 25 && b < 25) n[0]++;
                 else if (r > 150 && r < 215 && g < 40 && b > 225) n[1]++;
@@ -367,14 +392,23 @@ public final class FindItSmoke {
                 Object s = field("foundStack");
                 yield s == null ? "none" : BuiltInRegistries.ITEM.getKey(((ItemStack) s).getItem()).toString();
             }
-            case "screen" -> screen(mc) == null ? "none" : screen(mc).getClass().getSimpleName();
+            case "screen" -> screenName(screen(mc));
             case "sentblock" -> String.valueOf(sent.stream().filter(s -> s.startsWith("FindBlock")).count());
             case "sentitem" -> String.valueOf(sent.stream().filter(s -> s.startsWith("FindItem")).count());
             case "gotblock" -> String.valueOf(sentToPlayer.stream().filter(s -> s.startsWith("BlockFound")).count());
             case "gotitem" -> String.valueOf(sentToPlayer.stream().filter(s -> s.startsWith("ItemFound")).count());
+            case "hovered" -> hoveredId();
+            case "typing" -> String.valueOf(FindItClient.viewerTyping != null && FindItClient.viewerTyping.getAsBoolean());
             case "packets" -> sent + " / " + sentToPlayer;
             default -> throw new IllegalArgumentException("unknown probe " + name);
         };
+    }
+
+    private static String screenName(Screen s) {
+        if (s == null) return "none";
+        if (s instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen) return "ContainerScreen";
+        if (s instanceof InventoryScreen) return "InventoryScreen";
+        return s.getClass().getSimpleName();
     }
 
     private static Object field(String name) throws ReflectiveOperationException {
@@ -410,18 +444,6 @@ public final class FindItSmoke {
         if (ok) passes++;
         else fails++;
         report((ok ? "PASS " : "FAIL ") + section + ": " + what + (ok ? "" : "  -> got: " + got) + (ok && got != null && !got.isEmpty() ? "  (" + got + ")" : ""));
-    }
-
-    private static Method method(Class<?> owner, String name, Class<?>... params) throws NoSuchMethodException {
-        for (Class<?> c = owner; c != null; c = c.getSuperclass()) {
-            try {
-                Method m = c.getDeclaredMethod(name, params);
-                m.setAccessible(true);
-                return m;
-            } catch (NoSuchMethodException ignored) {
-            }
-        }
-        throw new NoSuchMethodException(owner.getName() + "." + name);
     }
 
     private synchronized void report(String msg) {

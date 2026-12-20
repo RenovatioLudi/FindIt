@@ -68,7 +68,9 @@ final class LineRenderer {
         PoseStack.Pose last = pose.last();
         Matrix4f matrix = last.pose();
         RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
+        RenderSystem.disableCull();
         RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.lineWidth(width);
@@ -105,6 +107,8 @@ final class LineRenderer {
         tesselator.end();
         //#endif
         RenderSystem.lineWidth(1.0f);
+        RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
+        RenderSystem.enableCull();
     }
 }

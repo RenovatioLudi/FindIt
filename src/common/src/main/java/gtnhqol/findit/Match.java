@@ -14,6 +14,7 @@ public final class Match {
      */
     public static boolean matches(ItemStack target, ItemStack stack, boolean empty) {
         if (target == null || stack == null || target.isEmpty()) return false;
+        if (!empty && stack.getCount() <= 0) return false;
         if (stack.isEmpty()) return false;
         //#if >=1.21.1
         return ItemStack.isSameItemSameComponents(target, stack);

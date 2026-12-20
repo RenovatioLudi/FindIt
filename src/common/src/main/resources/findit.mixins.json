@@ -4,7 +4,8 @@
   "package": "gtnhqol.findit.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ContainerScreenMixin"
+    "ContainerScreenMixin",
+    "LevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

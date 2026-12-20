@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/build.sh <mc>|all : generate each version's tree from src/ + versions/ (tools/sync.py), build it with Gradle,
 # and print one line per version: "BUILD <mc>: OK" or "BUILD <mc>: FAILED" followed by the compiler errors.
-# --driver (after the version) also builds the test driver jars (26.2 only): they stay in
+# --driver (after the version) also builds the test driver jars: they stay in
 # Versions/26.2/<loader>/build/libs/findit-smoketest-*.jar and never go to dist/dev.
 # "all" builds every version in versions.txt in parallel. Logs go to /tmp/<modid>-build/<mc>.log.
 #
@@ -22,8 +22,14 @@ dir_of() { awk -v v="$1" '$1==v {print $2}' "$VERSIONS_FILE"; }
 all_versions() { awk '!/^#/ && NF {print $1}' "$VERSIONS_FILE"; }
 tasks_of() {
   if [ "$1" = 1.20.1 ]; then echo ":forge:build :fabric:build"; else echo ":neoforge:build :fabric:build"; fi
-  # --driver: also the test driver's jars; only 26.2 has the driver so far
-  if [ "${DRIVER:-0}" = 1 ] && [ "$1" = 26.2 ]; then echo ":neoforge:smoketestJar :fabric:smoketestJar"; fi
+  # --driver: also the test driver's jars; 
+  if [ "${DRIVER:-0}" = 1 ]; then
+    case "$1" in
+      1.20.1) echo ":forge:reobfSmoketestJar :fabric:remapSmoketestJar" ;;
+      1.21.1) echo ":neoforge:smoketestJar :fabric:remapSmoketestJar" ;;
+      *) echo ":neoforge:smoketestJar :fabric:smoketestJar" ;;
+    esac
+  fi
 }
 loaders_of() { if [ "$1" = 1.20.1 ]; then echo "forge fabric"; else echo "neoforge fabric"; fi; }
 

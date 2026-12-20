@@ -18,11 +18,10 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 //#endif
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.Particle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.Mth;
 //#if >=26.1.2
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
@@ -31,7 +30,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
-import org.joml.Vector3f;
 //#endif
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.Slot;
@@ -75,9 +73,10 @@ public final class FindItClient {
     private static final Set<Slot> highlightSlots = new HashSet<>();
 
     private static int particleVersion;
-    private static final List<Version> particles = new ArrayList<>();
+    private static final List<FindItParticle> particles = new ArrayList<>();
 
-    private record Version(Particle particle, int version) {
+    static int particleVersion() {
+        return particleVersion;
     }
 
     private FindItClient() {
@@ -161,7 +160,8 @@ public final class FindItClient {
         itemExpiry = System.currentTimeMillis() + FindItConfig.ITEM_HIGHLIGHTING_DURATION * 1000L;
         groundItems.clear();
         Minecraft mc = Minecraft.getInstance();
-        if (foundStack != null && FindItConfig.SEARCH_ITEMS_ON_GROUND && mc.player != null && mc.level != null) {
+        if (foundStack != null && FindItConfig.SEARCH_ITEMS_ON_GROUND && FindItConfig.MAX_RESPONSE_SIZE > 0
+                && mc.player != null && mc.level != null) {
             int r = FindItConfig.SEARCH_RADIUS;
             Vec3 p = mc.player.position();
             AABB box = new AABB(p.x - r, p.y - r, p.z - r, p.x + r, p.y + r, p.z + r);
@@ -179,6 +179,8 @@ public final class FindItClient {
         blocks = List.of();
         foundStack = null;
         groundItems.clear();
+        particleVersion++;
+        for (FindItParticle p : particles) p.remove();
         particles.clear();
         clearSlots();
     }
@@ -211,44 +213,33 @@ public final class FindItClient {
 
     private static void spawnParticles(Minecraft mc, List<BlockPos> list) {
         ClientLevel level = mc.level;
-        if (level == null) return;
+        if (level == null || list.isEmpty()) return;
+        var sprites = FindItParticle.dustSprites(mc);
+        if (sprites == null) return;
         int n = list.size();
         int per = n <= 10 ? 12 : Math.max(12 - (n - 10) / 2, 2);
         var random = level.getRandom();
-        //#if >=26.1.2
-        DustParticleOptions options = new DustParticleOptions(0xFFA5FF, 1.0f);
-        //#else
-        DustParticleOptions options = new DustParticleOptions(new Vector3f(1.0f, 165 / 255.0f, 1.0f), 1.0f);
-        //#endif
+        int ver = particleVersion;
         for (BlockPos pos : list) {
             for (int i = 0; i < per; i++) {
                 double x = pos.getX() + 0.5 + (random.nextDouble() - 0.5) * random.nextDouble();
                 double y = pos.getY() + 0.5 + (random.nextDouble() - 0.5) * random.nextDouble();
                 double z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * random.nextDouble();
-                Particle p = mc.particleEngine.createParticle(options, x, y, z, 0, 0, 0);
-                if (p == null) continue;
-                p.scale(2.0f);
-                p.setLifetime(p.getLifetime() * 10);
-                particles.add(new Version(p, particleVersion));
+                FindItParticle p = new FindItParticle(level, x, y, z, sprites, ver);
+                mc.particleEngine.add(p);
+                particles.add(p);
             }
         }
     }
 
     // ---- per tick ----
 
-    /** END of every client tick. From 26.1 on it runs inside the game's per-tick gizmo collection. */
+    /** END of every client tick. */
     public static void onClientTick() {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
         tickSlots(mc, now);
-        particles.removeIf(v -> !v.particle().isAlive() || v.version() != particleVersion);
-        //#if >=26.1.2
-        if (mc.level == null || mc.player == null) return;
-        if ((now / 500 & 1) == 0) return;
-        List<BlockPos> shown = blocksToDraw(now);
-        if (!shown.isEmpty()) drawBlocks(mc.level, shown);
-        if (groundItemsToDraw(now)) drawGroundItems();
-        //#endif
+        particles.removeIf(p -> !p.isAlive());
     }
 
     /** The blocks to outline now (after the blink check): clears them when they have expired. */
@@ -272,6 +263,17 @@ public final class FindItClient {
     }
 
     //#if >=26.1.2
+    /** Called per frame right before LevelRenderer finalizes gizmos, so outlines interpolate smoothly at frame rate. */
+    public static void collectFrameGizmos() {
+        Minecraft mc = Minecraft.getInstance();
+        long now = System.currentTimeMillis();
+        if (mc.level == null || mc.player == null) return;
+        if ((now / 500 & 1) == 0) return;
+        List<BlockPos> shown = blocksToDraw(now);
+        if (!shown.isEmpty()) drawBlocks(mc.level, shown);
+        if (groundItemsToDraw(now)) drawGroundItems(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+    }
+
     private static void drawBlocks(ClientLevel level, List<BlockPos> shown) {
         GizmoStyle style = GizmoStyle.stroke(RED, LINE_WIDTH);
         for (BlockPos pos : shown) {
@@ -282,12 +284,13 @@ public final class FindItClient {
     //#else
     /**
      * 1.20.1 and 1.21.1 have no gizmos: the loader calls this after the translucent part of the level, with the level's
-     * pose and the camera position, and the outlines are drawn here as lines with the depth test off.
+     * pose and the camera position, and the outlines and particles are drawn here with the depth test off.
      */
     public static void renderWorld(PoseStack pose, Vec3 camera, float partial) {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
         if (mc.level == null || mc.player == null) return;
+        if (!particles.isEmpty()) FindItParticle.renderAll(particles, pose, partial);
         if ((now / 500 & 1) == 0) return;
         List<BlockPos> shown = blocksToDraw(now);
         boolean items = groundItemsToDraw(now);
@@ -349,15 +352,9 @@ public final class FindItClient {
         //#endif
         double cos = Math.cos(angle);
         double sin = Math.sin(angle);
-        //#if >=26.1.2
-        double cx = e.getX();
-        double cy = e.getY() + bob - e.getBbHeight() * 0.1;
-        double cz = e.getZ();
-        //#else
-        double cx = net.minecraft.util.Mth.lerp(partial, e.xo, e.getX());
-        double cy = net.minecraft.util.Mth.lerp(partial, e.yo, e.getY()) + bob - e.getBbHeight() * 0.1;
-        double cz = net.minecraft.util.Mth.lerp(partial, e.zo, e.getZ());
-        //#endif
+        double cx = Mth.lerp(partial, e.xo, e.getX());
+        double cy = Mth.lerp(partial, e.yo, e.getY()) + bob - e.getBbHeight() * 0.1;
+        double cz = Mth.lerp(partial, e.zo, e.getZ());
         Vec3[] c = new Vec3[8];
         for (int i = 0; i < 8; i++) {
             double lx = (i & 1) == 0 ? -w : w;
@@ -369,10 +366,10 @@ public final class FindItClient {
     }
 
     //#if >=26.1.2
-    private static void drawGroundItems() {
+    private static void drawGroundItems(float partial) {
         groundItems.removeIf(e -> e.isRemoved());
         for (ItemEntity e : groundItems) {
-            Vec3[] c = groundItemCorners(e, 0.5f);
+            Vec3[] c = groundItemCorners(e, partial);
             for (int i = 0; i < 8; i++) {
                 for (int bit = 1; bit <= 4; bit <<= 1) {
                     if ((i & bit) == 0) Gizmos.line(c[i], c[i | bit], PURPLE, LINE_WIDTH).setAlwaysOnTop();
