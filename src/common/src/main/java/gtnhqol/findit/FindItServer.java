@@ -19,6 +19,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 
 /** The server half: answers block and item searches from players near the blocks. */
 public final class FindItServer {
@@ -115,9 +117,14 @@ public final class FindItServer {
     }
 
     private static boolean holds(BlockEntity be, ItemStack target, boolean empty) {
-        if (!(be instanceof Container c)) return false;
-        for (int i = 0; i < c.getContainerSize(); i++) {
-            if (Match.matches(target, c.getItem(i), empty)) return true;
+        if (be instanceof Container c) {
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                if (Match.matches(target, c.getItem(i), empty)) return true;
+            }
+        }
+        Fluid targetFluid = FindIt.fluidOfStack.apply(target);
+        if (targetFluid != null && targetFluid != Fluids.EMPTY) {
+            return FindIt.tileHasFluid.matches(be, targetFluid, empty);
         }
         return false;
     }

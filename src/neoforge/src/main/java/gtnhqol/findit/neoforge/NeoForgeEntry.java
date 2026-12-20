@@ -3,25 +3,48 @@ package gtnhqol.findit.neoforge;
 import gtnhqol.findit.FindIt;
 import gtnhqol.findit.FindItConfig;
 import gtnhqol.findit.FindItServer;
+import gtnhqol.findit.Match;
 import gtnhqol.findit.Packets;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.capabilities.Capabilities;
+//#if >=26.1.2
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+//#else
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+//#endif
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * The entry point on both sides: the config, the four packets and the server's answers. The packets are optional: a
- * client or a server without FindIt can still connect, and nothing is sent to a side that lacks the channel.
+ * The entry point on both sides: the config, the four packets, fluid capability hooks and the server's answers.
+ * The packets are optional: a client or a server without FindIt can still connect, and nothing is sent to a side that
+ * lacks the channel.
  */
 @Mod(FindIt.MODID)
 public final class NeoForgeEntry {
 
+    private static final Direction[] SIDES = {null, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+
     public NeoForgeEntry(IEventBus modBus) {
         FindIt.configDir = FMLPaths.CONFIGDIR.get();
         FindItConfig.load(FindIt.configDir);
+        FindIt.fluidOfStack = NeoForgeEntry::fluidOfStack;
+        FindIt.stackHasFluid = NeoForgeEntry::stackHasFluid;
+        FindIt.tileHasFluid = NeoForgeEntry::tileHasFluid;
         FindIt.toPlayer = (player, payload) -> {
             //#if >=26.1.2
             if (player.connection.hasChannel(payload.type())) PacketDistributor.sendToPlayer(player, payload);
@@ -30,6 +53,77 @@ public final class NeoForgeEntry {
             //#endif
         };
         modBus.addListener(NeoForgeEntry::registerPayloads);
+    }
+
+    private static Fluid fluidOfStack(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return Fluids.EMPTY;
+        //#if >=26.1.2
+        ResourceHandler<FluidResource> handler = ItemAccess.forStack(stack.copy()).getCapability(Capabilities.Fluid.ITEM);
+        if (handler != null) {
+            for (int i = 0; i < handler.size(); i++) {
+                FluidResource r = handler.getResource(i);
+                if (!r.isEmpty() && r.getFluid() != Fluids.EMPTY) return r.getFluid();
+            }
+        }
+        //#else
+        IFluidHandlerItem handler = stack.copy().getCapability(Capabilities.FluidHandler.ITEM);
+        if (handler != null) {
+            for (int i = 0; i < handler.getTanks(); i++) {
+                FluidStack f = handler.getFluidInTank(i);
+                if (!f.isEmpty() && f.getFluid() != Fluids.EMPTY) return f.getFluid();
+            }
+        }
+        //#endif
+        return FindIt.bucketFluid(stack);
+    }
+
+    private static boolean stackHasFluid(ItemStack stack, Fluid target, boolean empty) {
+        if (stack == null || stack.isEmpty()) return false;
+        //#if >=26.1.2
+        ResourceHandler<FluidResource> handler = ItemAccess.forStack(stack.copy()).getCapability(Capabilities.Fluid.ITEM);
+        if (handler != null) {
+            for (int i = 0; i < handler.size(); i++) {
+                FluidResource r = handler.getResource(i);
+                if (Match.isFluidSatisfies(target, r.getFluid(), handler.getAmountAsLong(i), empty)) return true;
+            }
+        }
+        //#else
+        IFluidHandlerItem handler = stack.copy().getCapability(Capabilities.FluidHandler.ITEM);
+        if (handler != null) {
+            for (int i = 0; i < handler.getTanks(); i++) {
+                FluidStack f = handler.getFluidInTank(i);
+                if (Match.isFluidSatisfies(target, f.getFluid(), f.getAmount(), empty)) return true;
+            }
+        }
+        //#endif
+        return Match.isFluidSatisfies(target, FindIt.bucketFluid(stack), 1, empty);
+    }
+
+    private static boolean tileHasFluid(BlockEntity be, Fluid target, boolean empty) {
+        Level level = be.getLevel();
+        if (level == null) return false;
+        for (Direction side : SIDES) {
+            //#if >=26.1.2
+            ResourceHandler<FluidResource> handler = level.getCapability(Capabilities.Fluid.BLOCK, be.getBlockPos(),
+                    be.getBlockState(), be, side);
+            if (handler != null) {
+                for (int i = 0; i < handler.size(); i++) {
+                    FluidResource r = handler.getResource(i);
+                    if (Match.isFluidSatisfies(target, r.getFluid(), handler.getAmountAsLong(i), empty)) return true;
+                }
+            }
+            //#else
+            IFluidHandler handler = level.getCapability(Capabilities.FluidHandler.BLOCK, be.getBlockPos(),
+                    be.getBlockState(), be, side);
+            if (handler != null) {
+                for (int i = 0; i < handler.getTanks(); i++) {
+                    FluidStack f = handler.getFluidInTank(i);
+                    if (Match.isFluidSatisfies(target, f.getFluid(), f.getAmount(), empty)) return true;
+                }
+            }
+            //#endif
+        }
+        return false;
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
