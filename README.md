@@ -1,14 +1,38 @@
 # FindIt
 
-A client-side quality of life mod ported from GT New Horizons for Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2,
-26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with the GTNH team.
+A client-and-server quality of life mod ported from [GTNewHorizons/FindIt](https://github.com/GTNewHorizons/FindIt) (tag `1.5.1`) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with the GTNH team.
 
-## Guide
-Press H in game (Controls > FindIt to change it). The mod writes a line to the log. That's all it does for now.
+## Usage
+While a container screen (inventory, chest, etc.) is open, point at an item in JEI, NEI Rewrite, or a container slot and press:
 
-If NEI Rewrite is installed, the mod uses it. It runs fine without it.
+- **Y** (*Search For Block Nearby*): highlights nearby block entities matching that block.
+- **T** (*Search For Item In Nearby Inventories*): highlights nearby containers holding that item, dropped matching items on the ground, and matching slots inside containers you open.
+
+Both keys live under **Controls > Find-It Keys** and only act inside container screens (and never while typing in a search box or text field).
+
+## Visuals and behaviour
+- Found blocks blink with a red outline visible through walls (double chests merge into one box; thin blocks fall back to a full 1x1x1 box).
+- With `UseParticleHighlighter=true`, found blocks show pink dust particles instead of outlines (no-clip, visible through walls).
+- Dropped items on the ground blink with a purple outline that rotates and bobs with the item.
+- Matching non-player slots inside an opened container draw a tinted highlight under the item.
+- Optional `EnableRotateView=true` turns your view toward the nearest hit.
+- Works with JEI or NEI Rewrite, and runs fine without either. Optional on the remote side: the client does nothing on servers without FindIt.
+
+## Config
+Settings live in `config/findit.properties` (loaded on both sides, matching GTNH defaults):
+
+- `SearchRadius` (`16`, min `1`): search radius in blocks.
+- `SearchCooldown` (`10`, min `0`): per-player cooldown in ticks.
+- `MaxResponseSize` (`20`, min `0`): maximum positions returned per search.
+- `EnableRotateView` (`false`): turn the camera toward the nearest result.
+- `UseParticleHighlighter` (`false`): show pink particles instead of block outlines.
+- `SearchItemsOnGround` (`true`): also outline matching dropped items.
+- `ItemHighlightingDuration` (`10`, min `1`): slot and ground-item highlight duration in seconds.
+- `BlockHighlightingDuration` (`8`, min `1`): block outline duration in seconds.
+- `ItemHighlightingColor` (`FFFF8726`): ARGB hex colour (no `0x`) for slot highlights.
+- `ItemHighlightingEmptyItemStacks` (`true`): match empty stacks (for drawers/barrels) when true.
 
 ## Building
-`tools/build.sh all` builds every version. The jars to test land in `dist/dev/`. `tools/build.sh 26.2` builds one.
+`tools/build.sh all` builds all six versions and puts dev jars in `dist/dev/`. `tools/build.sh 26.2` builds one version.
 
 License: LGPL-3.0-or-later.
