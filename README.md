@@ -30,7 +30,7 @@ Settings live in `config/findit.properties` (loaded on both sides, matching GTNH
 - `ItemHighlightingDuration` (`10`, min `1`): slot and ground-item highlight duration in seconds.
 - `BlockHighlightingDuration` (`8`, min `1`): block outline duration in seconds.
 - `ItemHighlightingColor` (`FFFF8726`): ARGB hex colour (no `0x`) for slot highlights.
-- `ItemHighlightingEmptyItemStacks` (`true`): when true, a stack of the right item matches even if its count is 0 (drawers and barrels keep such stacks). When false, only stacks with a count above 0 match.
+- `ItemHighlightingEmptyItemStacks` (`true`): when true, a stack of the right item matches even with a count of 0. This only has an effect on 1.20.1. From 1.20.5 on, Minecraft turns any count-0 stack into air, so the option changes nothing there unless a storage mod keeps a placeholder stack with a positive count.
 
 ## Building
 `tools/build.sh all` builds all six versions and puts dev jars in `dist/dev/`. `tools/build.sh 26.2` builds one version.
