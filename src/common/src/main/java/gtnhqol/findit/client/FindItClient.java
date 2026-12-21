@@ -160,7 +160,7 @@ public final class FindItClient {
         itemExpiry = System.currentTimeMillis() + FindItConfig.ITEM_HIGHLIGHTING_DURATION * 1000L;
         groundItems.clear();
         Minecraft mc = Minecraft.getInstance();
-        if (foundStack != null && FindItConfig.SEARCH_ITEMS_ON_GROUND && FindItConfig.MAX_RESPONSE_SIZE > 0
+        if (foundStack != null && FindItConfig.SEARCH_ITEMS_ON_GROUND
                 && mc.player != null && mc.level != null) {
             int r = FindItConfig.SEARCH_RADIUS;
             Vec3 p = mc.player.position();
@@ -168,7 +168,7 @@ public final class FindItClient {
             for (ItemEntity e : mc.level.getEntitiesOfClass(ItemEntity.class, box)) {
                 if (Match.matches(foundStack, e.getItem(), FindItConfig.ITEM_HIGHLIGHTING_EMPTY_ITEMSTACKS)) {
                     groundItems.add(e);
-                    if (groundItems.size() >= FindItConfig.MAX_RESPONSE_SIZE) break;
+                    if (groundItems.size() >= FindItConfig.MAX_RESPONSE_SIZE) break; // GTNH: 0 keeps one item
                 }
             }
         }
