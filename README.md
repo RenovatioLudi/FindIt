@@ -23,14 +23,14 @@ Settings live in `config/findit.properties` (loaded on both sides, matching GTNH
 
 - `SearchRadius` (`16`, min `1`): search radius in blocks.
 - `SearchCooldown` (`10`, min `0`): per-player cooldown in ticks.
-- `MaxResponseSize` (`20`, min `0`): maximum positions returned per search.
+- `MaxResponseSize` (`20`, min `0`): maximum positions returned per search. As in GTNH, `0` means no limit for block and container searches, and ground items keep only the first match.
 - `EnableRotateView` (`false`): turn the camera toward the nearest result.
 - `UseParticleHighlighter` (`false`): show pink particles instead of block outlines.
 - `SearchItemsOnGround` (`true`): also outline matching dropped items.
 - `ItemHighlightingDuration` (`10`, min `1`): slot and ground-item highlight duration in seconds.
 - `BlockHighlightingDuration` (`8`, min `1`): block outline duration in seconds.
 - `ItemHighlightingColor` (`FFFF8726`): ARGB hex colour (no `0x`) for slot highlights.
-- `ItemHighlightingEmptyItemStacks` (`true`): match empty stacks (for drawers/barrels) when true.
+- `ItemHighlightingEmptyItemStacks` (`true`): when true, a stack of the right item matches even if its count is 0 (drawers and barrels keep such stacks). When false, only stacks with a count above 0 match.
 
 ## Building
 `tools/build.sh all` builds all six versions and puts dev jars in `dist/dev/`. `tools/build.sh 26.2` builds one version.

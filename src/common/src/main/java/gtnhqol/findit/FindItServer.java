@@ -81,12 +81,12 @@ public final class FindItServer {
         if (block == Blocks.AIR) return;
         if (onCooldown(player)) return;
         List<BlockPos> found = new ArrayList<>();
-        if (FindItConfig.MAX_RESPONSE_SIZE > 0) {
+        {
             for (BlockEntity be : blockEntitiesAround(player, FindItConfig.SEARCH_RADIUS)) {
                 try {
                     if (be.getBlockState().getBlock() == block) {
                         found.add(be.getBlockPos().immutable());
-                        if (found.size() >= FindItConfig.MAX_RESPONSE_SIZE) break;
+                        if (found.size() == FindItConfig.MAX_RESPONSE_SIZE) break; // GTNH: 0 never equals, so no limit
                     }
                 } catch (RuntimeException e) {
                     FindIt.LOGGER.warn("FindIt skipped a block entity", e);
@@ -100,12 +100,12 @@ public final class FindItServer {
         if (target == null || target.isEmpty()) return;
         if (onCooldown(player)) return;
         List<BlockPos> found = new ArrayList<>();
-        if (FindItConfig.MAX_RESPONSE_SIZE > 0) {
+        {
             for (BlockEntity be : blockEntitiesAround(player, FindItConfig.SEARCH_RADIUS)) {
                 try {
                     if (holds(be, target, empty)) {
                         found.add(be.getBlockPos().immutable());
-                        if (found.size() >= FindItConfig.MAX_RESPONSE_SIZE) break;
+                        if (found.size() == FindItConfig.MAX_RESPONSE_SIZE) break; // GTNH: 0 never equals, so no limit
                     }
                 } catch (RuntimeException e) {
                     FindIt.LOGGER.warn("FindIt skipped a block entity", e);
