@@ -35,4 +35,4 @@ Settings live in `config/findit.properties` (loaded on both sides, matching GTNH
 ## Building
 `tools/build.sh all` builds all six versions and puts dev jars in `dist/dev/`. `tools/build.sh 26.2` builds one version.
 
-License: LGPL-3.0-or-later.
+License: MIT.
