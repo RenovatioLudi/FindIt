@@ -117,6 +117,8 @@ public final class FindItServer {
             for (int i = 0; i < c.getContainerSize(); i++) {
                 if (Match.matches(target, c.getItem(i), empty)) return true;
             }
+        } else if (FindIt.tileHasItem.matches(be, target, empty)) {
+            return true;
         }
         Fluid targetFluid = FindIt.fluidOfStack.apply(target);
         if (targetFluid != null && targetFluid != Fluids.EMPTY) {

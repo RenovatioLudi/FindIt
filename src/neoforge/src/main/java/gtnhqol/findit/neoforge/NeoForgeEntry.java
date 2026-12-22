@@ -20,10 +20,12 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 //#else
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.neoforged.neoforge.items.IItemHandler;
 //#endif
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -45,6 +47,7 @@ public final class NeoForgeEntry {
         FindIt.fluidOfStack = NeoForgeEntry::fluidOfStack;
         FindIt.stackHasFluid = NeoForgeEntry::stackHasFluid;
         FindIt.tileHasFluid = NeoForgeEntry::tileHasFluid;
+        FindIt.tileHasItem = NeoForgeEntry::tileHasItem;
         FindIt.toPlayer = (player, payload) -> {
             //#if >=26.1.2
             if (player.connection.hasChannel(payload.type())) PacketDistributor.sendToPlayer(player, payload);
@@ -119,6 +122,33 @@ public final class NeoForgeEntry {
                 for (int i = 0; i < handler.getTanks(); i++) {
                     FluidStack f = handler.getFluidInTank(i);
                     if (Match.isFluidSatisfies(target, f.getFluid(), f.getAmount(), empty)) return true;
+                }
+            }
+            //#endif
+        }
+        return false;
+    }
+
+    private static boolean tileHasItem(BlockEntity be, ItemStack target, boolean empty) {
+        Level level = be.getLevel();
+        if (level == null) return false;
+        for (Direction side : SIDES) {
+            //#if >=26.1.2
+            ResourceHandler<ItemResource> handler = level.getCapability(Capabilities.Item.BLOCK, be.getBlockPos(),
+                    be.getBlockState(), be, side);
+            if (handler != null) {
+                for (int i = 0; i < handler.size(); i++) {
+                    ItemResource r = handler.getResource(i);
+                    int n = (int) Math.min(handler.getAmountAsLong(i), Integer.MAX_VALUE);
+                    if (!r.isEmpty() && Match.matches(target, r.toStack(n), empty)) return true;
+                }
+            }
+            //#else
+            IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, be.getBlockPos(),
+                    be.getBlockState(), be, side);
+            if (handler != null) {
+                for (int i = 0; i < handler.getSlots(); i++) {
+                    if (Match.matches(target, handler.getStackInSlot(i), empty)) return true;
                 }
             }
             //#endif

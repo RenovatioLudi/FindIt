@@ -66,6 +66,17 @@ public final class FindIt {
     /** True when {@code be} exposes a fluid tank satisfying {@code target}. Set by loader code. */
     public static FluidTileMatcher tileHasFluid = (be, target, empty) -> false;
 
+    @FunctionalInterface
+    public interface ItemTileMatcher {
+        boolean matches(BlockEntity be, ItemStack target, boolean empty);
+    }
+
+    /**
+     * True when {@code be} holds a matching item behind the loader's item storage API. Modded storage such as GregTech
+     * crates is no {@code Container}, where in GTNH it was an {@code IInventory}. Set by loader code.
+     */
+    public static ItemTileMatcher tileHasItem = (be, target, empty) -> false;
+
     /** Vanilla bucket fallback when a loader fluid capability/storage does not report one. */
     public static Fluid bucketFluid(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return Fluids.EMPTY;
