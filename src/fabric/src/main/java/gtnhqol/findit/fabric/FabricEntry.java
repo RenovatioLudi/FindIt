@@ -15,6 +15,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
@@ -42,6 +44,7 @@ public final class FabricEntry implements ModInitializer {
         FindIt.fluidOfStack = FabricEntry::fluidOfStack;
         FindIt.stackHasFluid = FabricEntry::stackHasFluid;
         FindIt.tileHasFluid = FabricEntry::tileHasFluid;
+        FindIt.tileHasItem = FabricEntry::tileHasItem;
 
         //#if >=26.1.2
         PayloadTypeRegistry.serverboundPlay().register(Packets.FindBlock.TYPE, Packets.FindBlock.CODEC);
@@ -118,6 +121,26 @@ public final class FabricEntry implements ModInitializer {
         } catch (RuntimeException | LinkageError ignored) {
         }
         return Match.isFluidSatisfies(target, FindIt.bucketFluid(stack), 1, empty);
+    }
+
+    private static boolean tileHasItem(BlockEntity be, ItemStack target, boolean empty) {
+        Level level = be.getLevel();
+        if (level == null) return false;
+        try {
+            for (Direction side : SIDES) {
+                Storage<ItemVariant> storage = ItemStorage.SIDED.find(level, be.getBlockPos(), be.getBlockState(), be, side);
+                if (storage != null) {
+                    for (StorageView<ItemVariant> view : storage) {
+                        int n = (int) Math.min(view.getAmount(), Integer.MAX_VALUE);
+                        if (!view.isResourceBlank() && Match.matches(target, view.getResource().toStack(n), empty)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+        return false;
     }
 
     private static boolean tileHasFluid(BlockEntity be, Fluid target, boolean empty) {

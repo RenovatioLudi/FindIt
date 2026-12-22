@@ -13,6 +13,7 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.IFluidHandlerItem;
+import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.fml.IExtensionPoint;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
@@ -41,6 +42,7 @@ public final class ForgeEntry {
         FindIt.fluidOfStack = ForgeEntry::fluidOfStack;
         FindIt.stackHasFluid = ForgeEntry::stackHasFluid;
         FindIt.tileHasFluid = ForgeEntry::tileHasFluid;
+        FindIt.tileHasItem = ForgeEntry::tileHasItem;
         ForgeNet.register();
 
         // the client half is a class of its own so a dedicated server never loads it
@@ -69,6 +71,18 @@ public final class ForgeEntry {
             }
         }
         return Match.isFluidSatisfies(target, FindIt.bucketFluid(stack), 1, empty);
+    }
+
+    private static boolean tileHasItem(BlockEntity be, ItemStack target, boolean empty) {
+        for (Direction side : SIDES) {
+            IItemHandler handler = be.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
+            if (handler != null) {
+                for (int i = 0; i < handler.getSlots(); i++) {
+                    if (Match.matches(target, handler.getStackInSlot(i), empty)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean tileHasFluid(BlockEntity be, Fluid target, boolean empty) {
