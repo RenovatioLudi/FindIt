@@ -3,7 +3,7 @@
 A client-and-server quality of life mod ported from [GTNewHorizons/FindIt](https://github.com/GTNewHorizons/FindIt) (tag `1.5.1`) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with the GTNH team.
 
 ## Usage
-While a container screen (inventory, chest, etc.) is open, point at an item in JEI, NEI Rewrite, or a container slot and press:
+While a container screen (inventory, chest, etc.) is open, point at an item in the recipe viewer or a container slot and press:
 
 - **Y** (*Search For Block Nearby*): highlights nearby block entities matching that block.
 - **T** (*Search For Item In Nearby Inventories*): highlights nearby containers holding that item (including modded storage such as GregTech crates), dropped matching items on the ground, and matching slots inside containers you open.
@@ -16,7 +16,7 @@ Both keys live under **Controls > Find-It Keys** and only act inside container s
 - Dropped items on the ground blink with a purple outline that rotates and bobs with the item.
 - Matching non-player slots inside an opened container draw a tinted highlight under the item.
 - Optional `EnableRotateView=true` turns your view toward the nearest hit.
-- Works with JEI or NEI Rewrite, and runs fine without either. Optional on the remote side: the client does nothing on servers without FindIt.
+- Needs JEI or NEI Rewrite to read the item under the mouse. Without one the game still runs, but Y and T do nothing. Optional on the remote side: the client does nothing on servers without FindIt.
 
 ## Config
 Settings live in `config/findit.properties` (loaded on both sides, matching GTNH defaults):

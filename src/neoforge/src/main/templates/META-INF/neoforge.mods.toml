@@ -31,6 +31,14 @@ A client-side quality of life mod ported from GT New Horizons, made by ${mod_aut
     ordering="NONE"
     side="BOTH"
 
+# JEI: optional. FindIt's plugin reads the item under the mouse through it.
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="optional"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
 # NEI Rewrite is optional: the mod adds to it when it is installed and runs without it.
 [[dependencies.${mod_id}]]
     modId="notenoughitems"
