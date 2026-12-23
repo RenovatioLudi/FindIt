@@ -6,7 +6,7 @@ A client-and-server quality of life mod ported from [GTNewHorizons/FindIt](https
 While a container screen (inventory, chest, etc.) is open, point at an item in JEI, NEI Rewrite, or a container slot and press:
 
 - **Y** (*Search For Block Nearby*): highlights nearby block entities matching that block.
-- **T** (*Search For Item In Nearby Inventories*): highlights nearby containers holding that item, dropped matching items on the ground, and matching slots inside containers you open.
+- **T** (*Search For Item In Nearby Inventories*): highlights nearby containers holding that item (including modded storage such as GregTech crates), dropped matching items on the ground, and matching slots inside containers you open.
 
 Both keys live under **Controls > Find-It Keys** and only act inside container screens (and never while typing in a search box or text field).
 
