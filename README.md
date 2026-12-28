@@ -1,5 +1,7 @@
 # FindIt
 
+[![CurseForge downloads](https://cf.way2muchnoise.eu/1891189.svg)](https://www.curseforge.com/minecraft/mc-mods/findit-modern)
+
 A client-and-server quality of life mod ported from [GTNewHorizons/FindIt](https://github.com/GTNewHorizons/FindIt) (tag `1.5.1`) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with the GTNH team.
 
 ## Usage
