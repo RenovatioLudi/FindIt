@@ -21,11 +21,11 @@ Both keys live under **Controls > Find-It Keys** and only act inside container s
 - Needs JEI or NEI Rewrite to read the item under the mouse. Without one the game still runs, but Y and T do nothing. Optional on the remote side: the client does nothing on servers without FindIt.
 
 ## Config
-Settings live in `config/findit.properties` (loaded on both sides, matching GTNH defaults):
+Settings live in `config/findit.properties` (loaded on both sides, matching the original's defaults):
 
 - `SearchRadius` (`16`, min `1`): search radius in blocks.
 - `SearchCooldown` (`10`, min `0`): per-player cooldown in ticks.
-- `MaxResponseSize` (`20`, min `0`): maximum positions returned per search. As in GTNH, `0` means no limit for block and container searches, and ground items keep only the first match.
+- `MaxResponseSize` (`20`, min `0`): maximum positions returned per search. As in the original, `0` means no limit for block and container searches, and ground items keep only the first match.
 - `EnableRotateView` (`false`): turn the camera toward the nearest result.
 - `UseParticleHighlighter` (`false`): show pink particles instead of block outlines.
 - `SearchItemsOnGround` (`true`): also outline matching dropped items.
