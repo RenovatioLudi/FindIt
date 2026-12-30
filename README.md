@@ -5,12 +5,12 @@
 A client-and-server quality of life mod ported from [GTNewHorizons/FindIt](https://github.com/GTNewHorizons/FindIt) (tag `1.5.1`) to Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). Not affiliated with the GTNH team.
 
 ## Usage
-While a container screen (inventory, chest, etc.) is open, point at an item in the recipe viewer or a container slot and press:
+While a container screen (inventory, chest, etc.) or the recipe viewer's recipe screen is open, point at an item and press:
 
 - **Y** (*Search For Block Nearby*): highlights nearby block entities matching that block.
 - **T** (*Search For Item In Nearby Inventories*): highlights nearby containers holding that item (including modded storage such as GregTech crates), dropped matching items on the ground, and matching slots inside containers you open.
 
-Both keys live under **Controls > Find-It Keys** and only act inside container screens (and never while typing in a search box or text field).
+Both keys live under **Controls > Find-It Keys** and only act in those screens (never while typing in a search box or text field, and not with Ctrl, Shift or Alt held unless bound that way).
 
 ## Visuals and behaviour
 - Found blocks blink with a red outline visible through walls (double chests merge into one box; thin blocks fall back to a full 1x1x1 box).

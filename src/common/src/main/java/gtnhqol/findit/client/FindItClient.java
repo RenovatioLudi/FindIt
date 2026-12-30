@@ -4,15 +4,20 @@ import gtnhqol.findit.FindIt;
 import gtnhqol.findit.FindItConfig;
 import gtnhqol.findit.Match;
 import gtnhqol.findit.Packets;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 //#if >=26.1.2
 import net.minecraft.client.input.KeyEvent;
@@ -47,6 +52,15 @@ import net.minecraft.world.phys.Vec3;
  * (block outlines, particles, ground item outlines, slot highlight).
  */
 public final class FindItClient {
+
+    /**
+     * Set while NEI Rewrite's recipe window passes a key on: the window has the keyboard, so a text box of the screen
+     * under it is not being typed in (NEI's own boxes are checked by the caller).
+     */
+    public static boolean inViewerWindow;
+
+    /** The stack in the slot under the mouse of a container screen. Set by the loader code. */
+    public static Function<AbstractContainerScreen<?>, ItemStack> slotUnderMouse;
 
     /** Y: find the block of the hovered item. Created by the loader code. */
     public static KeyMapping findBlockKey;
@@ -92,17 +106,22 @@ public final class FindItClient {
     //#else
     public static boolean onKey(Screen screen, int keyCode, int scanCode) {
     //#endif
-        if (!(screen instanceof AbstractContainerScreen<?>)) return false;
+        // any screen: the recipe viewer's own recipe screen is not a container, and nothing is hovered elsewhere
         if (findBlockKey == null || findItemKey == null) return false;
+        // each key answers for its own modifiers: two searches may share a key and differ only in Ctrl, Shift or Alt
         //#if >=26.1.2
-        boolean block = findBlockKey.matches(event);
-        boolean item = findItemKey.matches(event);
+        boolean block = findBlockKey.matches(event) && modifiersFit(findBlockKey, event.key(), event.hasControlDown(),
+                event.hasShiftDown(), event.hasAltDown());
+        boolean item = findItemKey.matches(event) && modifiersFit(findItemKey, event.key(), event.hasControlDown(),
+                event.hasShiftDown(), event.hasAltDown());
         //#else
-        boolean block = findBlockKey.matches(keyCode, scanCode);
-        boolean item = findItemKey.matches(keyCode, scanCode);
+        boolean block = findBlockKey.matches(keyCode, scanCode) && modifiersFit(findBlockKey, keyCode,
+                Screen.hasControlDown(), Screen.hasShiftDown(), Screen.hasAltDown());
+        boolean item = findItemKey.matches(keyCode, scanCode) && modifiersFit(findItemKey, keyCode,
+                Screen.hasControlDown(), Screen.hasShiftDown(), Screen.hasAltDown());
         //#endif
         if (!block && !item) return false;
-        if (typing(screen)) return false;
+        if (!inViewerWindow && typing(screen)) return false;
         Supplier<ItemStack> hover = hovered;
         if (hover == null) return false;
         ItemStack stack;
@@ -112,25 +131,84 @@ public final class FindItClient {
             FindIt.LOGGER.debug("FindIt could not read the hovered item", e);
             return false;
         }
+        // NEI Rewrite does not report a container's own slots on every version, so ask the screen
+        if ((stack == null || stack.isEmpty()) && !inViewerWindow && screen instanceof AbstractContainerScreen<?> container
+                && slotUnderMouse != null) {
+            stack = slotUnderMouse.apply(container);
+        }
         if (stack == null || stack.isEmpty()) return false;
-        if (block) {
-            if (!(stack.getItem() instanceof BlockItem blockItem)) return false;
+        // with both keys on one button a block item searches for the block, anything else for the item
+        if (block && stack.getItem() instanceof BlockItem blockItem) {
             Block b = blockItem.getBlock();
             FindIt.sendToServer(new Packets.FindBlock(BuiltInRegistries.BLOCK.getKey(b)));
             return true;
         }
+        if (!item) return false;
         FindIt.sendToServer(new Packets.FindItem(stack.copy(), FindItConfig.ITEM_HIGHLIGHTING_EMPTY_ITEMSTACKS));
         return true;
     }
 
+    /**
+     * Whether a key press with these modifiers is meant for this mapping. Set by loader code where keys can be bound
+     * with a modifier; without one, a press with Ctrl, Shift or Alt held is not the key (as in the original).
+     */
+    public static ModifierRule modifierRule = (mapping, ctrl, shift, alt) -> !ctrl && !shift && !alt;
+
+    @FunctionalInterface
+    public interface ModifierRule {
+        boolean fits(KeyMapping mapping, boolean ctrl, boolean shift, boolean alt);
+    }
+
+    private static boolean modifiersFit(KeyMapping mapping, int key, boolean ctrl, boolean shift, boolean alt) {
+        // a mapping bound to a modifier itself is pressed with that modifier down
+        if (key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
+                || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
+                || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT) return true;
+        return modifierRule.fits(mapping, ctrl, shift, alt);
+    }
+
     private static boolean typing(Screen screen) {
         if (screen.getFocused() instanceof EditBox box && box.isFocused()) return true;
+        // the recipe book's and the creative tab's search boxes take keys without being the screen's focused widget
+        if (hasTypingBox(screen, true)) return true;
         java.util.function.BooleanSupplier v = viewerTyping;
         try {
             return v != null && v.getAsBoolean();
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
+    }
+
+    /** True when a field of {@code owner} (or of its recipe book) is a text box that has the keyboard. */
+    private static boolean hasTypingBox(Object owner, boolean lookInRecipeBook) {
+        for (Class<?> c = owner.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            // by field type, not name: names differ between versions and loaders
+            Field[] fields;
+            try {
+                fields = c.getDeclaredFields();
+            } catch (RuntimeException | LinkageError e) {
+                continue; // a field of a class that is not installed
+            }
+            for (Field field : fields) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(owner);
+                    if (value instanceof EditBox box && box.isFocused() && box.isVisible()) return true;
+                    if (lookInRecipeBook && value instanceof RecipeBookComponent book
+                            //#if >=26.1.2
+                            && ((RecipeBookComponent<?>) book).isVisible()
+                            //#else
+                            && book.isVisible()
+                            //#endif
+                            && hasTypingBox(book, false)) {
+                        return true;
+                    }
+                } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+                }
+            }
+        }
+        return false;
     }
 
     // ---- answers from the server ----
@@ -163,7 +241,8 @@ public final class FindItClient {
         if (foundStack != null && FindItConfig.SEARCH_ITEMS_ON_GROUND
                 && mc.player != null && mc.level != null) {
             int r = FindItConfig.SEARCH_RADIUS;
-            Vec3 p = mc.player.position();
+            // the original's box is centred on its client player's position, which is eye height in 1.7.10
+            Vec3 p = mc.player.position().add(0, 1.62, 0);
             AABB box = new AABB(p.x - r, p.y - r, p.z - r, p.x + r, p.y + r, p.z + r);
             for (ItemEntity e : mc.level.getEntitiesOfClass(ItemEntity.class, box)) {
                 if (Match.matches(foundStack, e.getItem(), FindItConfig.ITEM_HIGHLIGHTING_EMPTY_ITEMSTACKS)) {
@@ -353,7 +432,12 @@ public final class FindItClient {
         double cos = Math.cos(angle);
         double sin = Math.sin(angle);
         double cx = Mth.lerp(partial, e.xo, e.getX());
-        double cy = Mth.lerp(partial, e.yo, e.getY()) + bob - e.getBbHeight() * 0.1;
+        // the item is drawn above its hitbox, centred half a cube-height over bob: centre the box on it
+        //#if >=26.1.2
+        double cy = Mth.lerp(partial, e.yo, e.getY()) + bob + 0.1625; // here the model's bottom sits 1/16 over bob
+        //#else
+        double cy = Mth.lerp(partial, e.yo, e.getY()) + bob + 0.1;
+        //#endif
         double cz = Mth.lerp(partial, e.zo, e.getZ());
         Vec3[] c = new Vec3[8];
         for (int i = 0; i < 8; i++) {

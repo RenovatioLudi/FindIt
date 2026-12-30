@@ -4,9 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.findit.FindIt;
 import gtnhqol.findit.Packets;
 import gtnhqol.findit.client.FindItClient;
+import gtnhqol.findit.mixin.HoveredSlotAccessor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -21,6 +21,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 //#endif
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
 
 /** The NeoForge client entry point. */
@@ -44,6 +45,24 @@ public final class NeoForgeClient {
             e.register(FindItClient.findItemKey);
         });
 
+        // a key bound with a modifier in Controls needs exactly that modifier; a plain key none
+        FindItClient.modifierRule = (mapping, ctrl, shift, alt) -> {
+            KeyModifier m = mapping.getKeyModifier();
+            return ctrl == (m == KeyModifier.CONTROL) && shift == (m == KeyModifier.SHIFT) && alt == (m == KeyModifier.ALT);
+        };
+
+        //#if <=26.3
+        FindItClient.slotUnderMouse = screen -> {
+            var slot = ((HoveredSlotAccessor) screen).findit$hoveredSlot();
+            return slot == null ? null : slot.getItem();
+        };
+        //#else
+        FindItClient.slotUnderMouse = screen -> {
+            var widget = ((HoveredSlotAccessor) screen).findit$hoveredSlot();
+            return widget == null ? null : widget.slot().getItem();
+        };
+        //#endif
+
         FindIt.serverHasChannel = () -> {
             var connection = Minecraft.getInstance().getConnection();
             //#if >=26.1.2
@@ -62,9 +81,9 @@ public final class NeoForgeClient {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> FindItClient.reset());
         NeoForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Pre e) -> {
             //#if >=26.1.2
-            if (e.getScreen() instanceof AbstractContainerScreen<?> && FindItClient.onKey(e.getScreen(), e.getKeyEvent())) {
+            if (FindItClient.onKey(e.getScreen(), e.getKeyEvent())) {
             //#else
-            if (e.getScreen() instanceof AbstractContainerScreen<?> && FindItClient.onKey(e.getScreen(), e.getKeyCode(), e.getScanCode())) {
+            if (FindItClient.onKey(e.getScreen(), e.getKeyCode(), e.getScanCode())) {
             //#endif
                 e.setCanceled(true);
             }

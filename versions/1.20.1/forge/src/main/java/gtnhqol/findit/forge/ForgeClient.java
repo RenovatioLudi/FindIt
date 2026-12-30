@@ -4,13 +4,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.findit.FindIt;
 import gtnhqol.findit.client.FindItClient;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ContainerScreenEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.client.settings.KeyModifier;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -34,6 +34,17 @@ final class ForgeClient {
             e.register(FindItClient.findItemKey);
         });
 
+        // a key bound with a modifier in Controls needs exactly that modifier; a plain key none
+        FindItClient.modifierRule = (mapping, ctrl, shift, alt) -> {
+            KeyModifier m = mapping.getKeyModifier();
+            return ctrl == (m == KeyModifier.CONTROL) && shift == (m == KeyModifier.SHIFT) && alt == (m == KeyModifier.ALT);
+        };
+
+        FindItClient.slotUnderMouse = screen -> {
+            var slot = screen.getSlotUnderMouse();
+            return slot == null ? null : slot.getItem();
+        };
+
         FindIt.serverHasChannel = ForgeNet::serverHasChannel;
         FindIt.toServer = ForgeNet::sendToServer;
 
@@ -43,8 +54,7 @@ final class ForgeClient {
         });
         bus.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> FindItClient.reset());
         bus.addListener((ScreenEvent.KeyPressed.Pre e) -> {
-            if (e.getScreen() instanceof AbstractContainerScreen<?>
-                    && FindItClient.onKey(e.getScreen(), e.getKeyCode(), e.getScanCode())) {
+            if (FindItClient.onKey(e.getScreen(), e.getKeyCode(), e.getScanCode())) {
                 e.setCanceled(true);
             }
         });

@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "gtnhqol.findit.neimixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "NeiKeyMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

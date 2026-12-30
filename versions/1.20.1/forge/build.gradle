@@ -21,6 +21,9 @@ sourceSets.main.resources.srcDir '../common/src/main/resources'
 sourceSets.main.java.exclude('gtnhqol/findit/mixin/**')
 sourceSets.main.resources.exclude('findit.mixins.json')
 
+// The one mixin this jar does carry (NEI Rewrite's recipe window). It targets NEI by name, so it needs no refmap.
+tasks.named('jar', Jar) { manifest.attributes('MixinConfigs': 'findit.nei.mixins.json') }
+
 // Test driver (../common/src/smoketest + src/smoketest): its own jar for test copies of Prism instances, never part of the mod.
 // ./gradlew :forge:reobfSmoketestJar -> forge/build/libs/findit-smoketest-forge-1.20.1-<version>.jar (SRG names)
 sourceSets {

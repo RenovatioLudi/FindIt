@@ -78,7 +78,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Pink dust particle for {@code UseParticleHighlighter}, matching GTNH FindIt's {@code ParticlePosition}:
- * colour (1, 165/255, 1), doubled scale, motion x0.1, lifetime x10, no-clip, dies when a newer highlight runs,
+ * colour (1, 165/255, 1), dust size, motion x0.1, lifetime x10, no-clip, dies when a newer highlight runs,
  * and drawn with the depth test off so it shows through blocks.
  */
 //#if >=26.1.2
@@ -206,7 +206,8 @@ final class FindItParticle extends TextureSheetParticle {
         this.gCol = randomizeColor(165.0f / 255.0f, shade);
         this.bCol = randomizeColor(1.0f, shade);
 
-        this.quadSize *= 0.75f * 2.0f;
+        // vanilla dust size: the original's doubling is overwritten by its renderer every frame
+        this.quadSize *= 0.75f;
         int base = (int) (8.0 / (this.random.nextDouble() * 0.8 + 0.2));
         this.lifetime = Math.max(base, 1) * 10;
         this.setSpriteFromAge(sprites);

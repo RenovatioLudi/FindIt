@@ -4,8 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.findit.FindIt;
 import gtnhqol.findit.Packets;
 import gtnhqol.findit.client.FindItClient;
+import gtnhqol.findit.mixin.HoveredSlotAccessor;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 //#if >=26.1.2
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -22,7 +22,6 @@ import net.minecraft.client.KeyMapping;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.network.FriendlyByteBuf;
 //#endif
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 //#if >=26.1.2
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.Identifier;
@@ -49,8 +48,6 @@ public final class FabricClient implements ClientModInitializer {
         //#endif
         FindItClient.findBlockKey = key("gui.findit.find_block", InputConstants.KEY_Y, category);
         FindItClient.findItemKey = key("gui.findit.find_item", InputConstants.KEY_T, category);
-        KeyTable.fix();
-        ClientLifecycleEvents.CLIENT_STARTED.register(mc -> KeyTable.fix());
 
         //#if >=1.21.1
         FindIt.serverHasChannel = () -> ClientPlayNetworking.canSend(Packets.FindBlock.TYPE);
@@ -83,6 +80,18 @@ public final class FabricClient implements ClientModInitializer {
         });
         //#endif
 
+        //#if <=26.3
+        FindItClient.slotUnderMouse = screen -> {
+            var slot = ((HoveredSlotAccessor) screen).findit$hoveredSlot();
+            return slot == null ? null : slot.getItem();
+        };
+        //#else
+        FindItClient.slotUnderMouse = screen -> {
+            var widget = ((HoveredSlotAccessor) screen).findit$hoveredSlot();
+            return widget == null ? null : widget.slot().getItem();
+        };
+        //#endif
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> FindItClient.onClientTick());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> FindItClient.reset());
 
@@ -95,7 +104,6 @@ public final class FabricClient implements ClientModInitializer {
         //#endif
 
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
-            if (!(screen instanceof AbstractContainerScreen<?>)) return;
             //#if >=26.1.2
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> {
                 // the same press can reach a screen twice if its events were registered twice
@@ -117,19 +125,16 @@ public final class FabricClient implements ClientModInitializer {
     //#if >=26.3
     private static KeyMapping key(String name, int glfwKey, KeyMapping.Category category) {
         KeyMapping mapping = new KeyMapping(name, InputConstants.Type.KEYBOARD, glfwKey, category);
-        KeyTable.register(mapping); // only acts in screens: keep it out of the game's own key table
         return KeyMappingHelper.registerKeyMapping(mapping);
     }
     //#elif >=26.1.2
     private static KeyMapping key(String name, int glfwKey, KeyMapping.Category category) {
         KeyMapping mapping = new KeyMapping(name, InputConstants.Type.KEYSYM, glfwKey, category);
-        KeyTable.register(mapping); // only acts in screens: keep it out of the game's own key table
         return KeyMappingHelper.registerKeyMapping(mapping);
     }
     //#else
     private static KeyMapping key(String name, int glfwKey, String category) {
         KeyMapping mapping = new KeyMapping(name, InputConstants.Type.KEYSYM, glfwKey, category);
-        KeyTable.register(mapping); // only acts in screens: keep it out of the game's own key table
         return KeyBindingHelper.registerKeyBinding(mapping);
     }
     //#endif

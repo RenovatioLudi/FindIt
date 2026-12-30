@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2
+- Y and T now work in the recipe viewer's recipe screen, including NEI Rewrite's recipe window.
+- With NEI Rewrite on 26.1.2 to 26.4, Y and T now work over inventory slots.
+- They no longer fire while you type in the recipe book or creative search box.
+- They ignore presses with Ctrl, Shift or Alt held, unless the key is bound that way.
+- With both searches on one key, items that are not blocks are searched for.
+- Highlight particles are the original's size (they were twice as big).
+- Dropped items are searched up to the original's height, and their outline sits around the item.
+- On Fabric 1.20.1 and 1.21.1, sharing Y or T with another mod's key works better.
+
 ## 0.1.1
 - The jars now include the license file.
 
